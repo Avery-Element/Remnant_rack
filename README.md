@@ -29,20 +29,20 @@ Dashboard: same Supabase project, same shared accounts, same look, same Cloudfla
 Permissions are enforced in the database (RLS + a column-guard trigger), not just hidden in the UI.
 `npm run test:db` proves it: 34 checks across every role in an in-memory Postgres.
 
-## Set up (one time)
+## Set up
 
-1. **Database** — Supabase Dashboard → SQL Editor, run `supabase/migrations/001_rem_schema.sql`, then
-   un-comment the BOOTSTRAP block at its end with your email to make yourself the first Admin.
-   Then run `002_rem_schedules.sql` (uses the `ship_sync_key` vault secret Shipping already stores).
-2. **Edge Function** — `npx supabase functions deploy sync-cutlist --project-ref rxibmtzsnlwxhapktkzt`.
-   It uses the same `GOOGLE_SERVICE_ACCOUNT_JSON` secret as Shipping's sync. Share the
-   **Daily Program Cutlist test** sheet with that service account's email as Viewer.
-   (A different sheet or tab: update `cutlist_sheet_id` / `cutlist_range` in `rem_settings`.)
-3. **Web app** — copy `.env.example` to `.env.local` with the values from Shipping's `.env.local`,
-   then `npm install`, `npm run deploy` (`npx wrangler login` once per computer). Creates the
-   Cloudflare Worker `remnant-rack`. In the Cloudflare dashboard add `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_ANON_KEY` as **build** variables if you ever build there instead.
-4. Sign in with your Stanley account → **Users** → give people roles.
+Done on 2026-11-06 (applied to the live project): migrations 001 + 002 (Supabase migrations
+`rem_schema`, `rem_schedules`), the `sync-cutlist` Edge Function, the `rem-sync-cutlist` cron job,
+and the first Admin. The cutlist check was run end to end against the live sheet.
+
+Still per-computer / per-deploy:
+- **Web app** — copy `.env.example` to `.env.local` (same values as Shipping's), `npm install`,
+  `npm run deploy` (`npx wrangler login` once per computer). Creates the Cloudflare Worker `remnant-rack`.
+- Sign in with your Stanley account → **Users** → give people roles.
+
+Re-deploying after a change: `npm run deploy` for the app; the Edge Function via the Supabase MCP
+connector or `npx supabase functions deploy sync-cutlist --project-ref rxibmtzsnlwxhapktkzt`.
+A different cutlist sheet or tab: update `cutlist_sheet_id` / `cutlist_range` in `rem_settings`.
 
 ## Development
 
