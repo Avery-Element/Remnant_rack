@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env*
+!.env.example
+
+# Supabase CLI local cache
+supabase/.temp/
+
+# QuickBooks exports and the import SQL generated from them (customer data)
+QB_Exports/
+imports/
+
+# Local editor / Claude preview config
+.claude/
+
+# Wrangler local state
+.wrangler/

@@ -1,0 +1,108 @@
+/* Same palette and font stack as Stanley (ProductionProject/src/index.css) */
+:root {
+  --text: #1a1a1a;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  --color-background-primary: var(--bg);
+  --color-background-secondary: #f6f6f8;
+  --color-background-info: rgba(24, 95, 165, 0.07);
+  --color-text-primary: var(--text-h);
+  --color-text-secondary: #6b7280;
+  --color-border-tertiary: #e8e8ec;
+  --font-sans: var(--sans);
+  --border-radius-md: 6px;
+  --border-radius-lg: 10px;
+  --chart-line: #185FA5;       /* validated: passes on light surfaces */
+  --chart-avg: #eb6834;        /* OTIF rolling average; pair with --chart-line validated (CVD ΔE 23, contrast ≥ 3:1) */
+  --chart-grid: #e8e8ec;
+
+  /* Element brand (same as the production scheduling app) */
+  --accent: #57a53a;
+  --accent-text: #3b7a24;
+  --logo: url("/logo-mark.png");
+
+  /* Row highlighting: every other row, plus soft tints for state (Stanley / scheduling-app style) */
+  --row-alt: #f6f7f9;
+  --tint-good: #edf6e6;        /* shipped / staged */
+  --tint-bad: #fbe8e8;         /* late */
+  --tint-warn: #fff4d6;        /* on hold */
+  --tint-info: #eaf2fb;        /* group headings */
+
+  font: 16px/145% var(--sans);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --border: #2e303a;
+    --code-bg: #1f2028;
+    --color-background-secondary: var(--code-bg);
+    --color-background-info: rgba(24, 95, 165, 0.18);
+    --color-text-secondary: var(--text);
+    --color-border-tertiary: var(--border);
+    --chart-line: #3D86D0;     /* validated: >= 3:1 on the dark surface */
+    --chart-avg: #d95926;      /* pair with --chart-line validated on the dark surface */
+    --chart-grid: #2e303a;
+    --accent-text: #7cc35f;
+    --logo: url("/logo-mark-dark.png");
+    --row-alt: #1c1d24;
+    --tint-good: #1f2e1a;
+    --tint-bad: #3a1f1f;
+    --tint-warn: #3a3220;
+    --tint-info: #1c2a3d;
+  }
+}
+
+/* Element brand bar: mark, divider, two-tone name, green rule */
+.brandbar { border-bottom: 3px solid var(--accent); background: var(--color-background-primary); }
+.brandbar-inner { display: flex; align-items: center; gap: 14px; padding: 10px 1.25rem; }
+.brand-mark { width: 30px; height: 34px; background: var(--logo) center / contain no-repeat; flex: none; }
+.brand-divider { width: 1px; height: 28px; background: var(--color-border-tertiary); }
+.brand-name { font-size: 20px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; }
+.brand-name em { font-style: normal; color: var(--accent-text); }
+
+/* Data tables: every other row lightly shaded; a row's own tint (late / shipped / hold) wins */
+.grid tbody tr:nth-child(even) { background: var(--row-alt); }
+.grid tbody tr.t-good { background: var(--tint-good); }
+.grid tbody tr.t-warn { background: var(--tint-warn); }
+/* Late: a red edge (with the days-late badge) rather than a full red row, so a backlog doesn't flood the board */
+.grid tbody tr.t-bad td:first-child { box-shadow: inset 4px 0 0 #E24B4A; }
+.grid tbody tr.t-good td:first-child { box-shadow: inset 4px 0 0 #3B6D11; }
+.grid tbody tr.t-warn td:first-child { box-shadow: inset 4px 0 0 #BA7517; }
+.grid tbody tr.t-head { background: var(--tint-info); }
+.grid tbody tr.t-head.t-late-group { background: var(--tint-bad); }
+.grid tbody tr:hover { filter: brightness(0.98); }
+.grid input:not([type="checkbox"]), .grid select { font-size: 14px; }
+
+body {
+  margin: 0;
+}
+
+#root {
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+p {
+  margin: 0;
+}
