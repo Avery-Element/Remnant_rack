@@ -18,6 +18,7 @@ await db.exec(`
 `);
 let sql = fs.readFileSync(path.join(HERE, '../../supabase/migrations/001_rem_schema.sql'), 'utf8');
 await db.exec(sql);
+await db.exec(fs.readFileSync(path.join(HERE, '../../supabase/migrations/003_rem_undo_used.sql'), 'utf8'));
 
 const users = {
   admin: { id: '00000000-0000-0000-0000-000000000001', email: 'admin@elementcontract.com' },
@@ -93,8 +94,12 @@ ok(!!r.error || r.affected === 0, 'View Only cannot write');
 // ── CNC Operator marks Used ──
 r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Used' where id = $1 returning reserved_for`, [id]);
 ok(!r.error && r.rows[0].reserved_for === null, 'CNC Operator marks a Reserved piece Used; reserved_for clears', r.error);
-r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Available' where id = $1`, [id]);
-ok(!!r.error, 'CNC Operator cannot restore a Used piece');
+r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Available' where id = $1 returning status`, [id]);
+ok(!r.error && r.rows[0].status === 'Available', 'CNC Operator can undo Used (back to Available)', r.error);
+r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Reserved', reserved_for = 'x' where id = $1`, [id]);
+ok(!!r.error, 'CNC Operator still cannot reserve');
+r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Used' where id = $1 returning status`, [id]);
+ok(!r.error && r.rows[0].status === 'Used', 'CNC Operator marks it Used again', r.error);
 
 // ── Production Lead remove ──
 r = await asUser(db, users.lead, row.replace("'43409 A2'", "'43508 Parsons'"));

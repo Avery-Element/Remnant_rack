@@ -30,6 +30,31 @@ export function perms(role) {
   };
 }
 
+const ALL_STATUSES = ["Programmed - Not Cut", "Available", "Reserved", "Used", "Removed"];
+
+// Which statuses a user may move this remnant to (mirrors the rem_remnants_before_update trigger).
+// The current status is always listed so the dropdown shows it; picking it again does nothing.
+export function statusChoices(r, can) {
+  if (can.edit) return ALL_STATUSES.filter(s => s !== "Removed" || can.remove || s === r.status);
+  if (can.use) {                                    // CNC Operator
+    if (["Available", "Reserved"].includes(r.status)) return [r.status, "Used"];
+    if (r.status === "Used") return ["Available", "Used"];
+  }
+  return [r.status];
+}
+
+function StatusSelect({ r, choices, disabled, fg, bg, onPick }) {
+  const locked = choices.length <= 1;
+  if (locked) return <Pill label={r.status} color={fg} bg={bg} title={r.status_by ? `${r.status_by} · ${fmtTs(r.status_at)}` : ""} />;
+  return (
+    <select value={r.status} disabled={disabled} onChange={e => onPick(e.target.value)}
+      title={r.status_by ? `${r.status_by} · ${fmtTs(r.status_at)}` : "Change status"}
+      style={{ fontSize: 12, fontWeight: 600, color: fg, background: bg, border: `1px solid ${bg}`, borderRadius: 999, padding: "2px 22px 2px 10px", cursor: "pointer", appearance: "auto" }}>
+      {choices.map(s => <option key={s} value={s}>{s}</option>)}
+    </select>
+  );
+}
+
 export default function RackView({ mode, remnants, settings, access, onChanged, onError }) {
   const can = perms(access.rem_role);
   const [q, setQ] = useState("");
@@ -150,7 +175,13 @@ export default function RackView({ mode, remnants, settings, access, onChanged, 
                   <TD style={{ whiteSpace: "nowrap" }}>{r.location}</TD>
                   <TD style={{ fontSize: 13 }}>{r.source_program || <span style={{ color: "var(--color-text-secondary)" }}>—</span>}</TD>
                   <TD>
-                    <Pill label={r.status} color={fg} bg={bg} title={r.status_by ? `${r.status_by} · ${fmtTs(r.status_at)}` : ""} />
+                    <StatusSelect r={r} choices={statusChoices(r, can)} disabled={busy} fg={fg} bg={bg}
+                      onPick={next => {
+                        if (next === r.status) return;
+                        if (next === "Reserved") setReserving(r);
+                        else if (next === "Removed") setRemoving(r);
+                        else setStatus(r, next);
+                      }} />
                     {r.status === "Reserved" && r.reserved_for && <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>for {r.reserved_for}</div>}
                     {r.status === "Removed" && r.removal_reason && <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>{r.removal_reason}</div>}
                     {r.status === "Available" && r.cut_detected_at && <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>cut detected {fmtTs(r.cut_detected_at)}</div>}
@@ -169,12 +200,6 @@ export default function RackView({ mode, remnants, settings, access, onChanged, 
                   </TD>
                   <TD style={{ whiteSpace: "nowrap" }}>
                     <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
-                      {r.status === "Programmed - Not Cut" && can.markAvailable && <button disabled={busy} onClick={() => setStatus(r, "Available")} style={btn(false, small)} title="Mark available by hand (the cutlist check does this automatically when the program runs)">Available</button>}
-                      {r.status === "Available" && can.reserve && <button disabled={busy} onClick={() => setReserving(r)} style={btn(false, small)}>Reserve</button>}
-                      {r.status === "Reserved" && can.reserve && <button disabled={busy} onClick={() => setStatus(r, "Available")} style={btn(false, small)}>Release</button>}
-                      {["Available", "Reserved"].includes(r.status) && can.use && <button disabled={busy} onClick={() => setStatus(r, "Used")} style={btn(false, small)}>Used</button>}
-                      {LIVE.includes(r.status) && can.remove && <button disabled={busy} onClick={() => setRemoving(r)} style={btn(false, { ...small, color: DG })}>Remove</button>}
-                      {!LIVE.includes(r.status) && can.edit && <button disabled={busy} onClick={() => setStatus(r, "Available")} style={btn(false, small)}>Restore</button>}
                       {can.edit && <button disabled={busy} onClick={() => setEditing(r)} style={btn(false, small)}>Edit</button>}
                       <button onClick={() => setShowing(r)} style={btn(false, small)} title="Change history">⋯</button>
                     </div>
