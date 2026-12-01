@@ -61,7 +61,7 @@ export async function fetchHistory(remnantId) {
   return data || []
 }
 
-// Programmer / Production Lead / Admin: log a new remnant (status defaults to Programmed - Not Cut)
+// Standard / Production Lead / Admin: log a new remnant (status defaults to Programmed - Not Cut)
 export async function logRemnant(row) {
   const { data, error } = await supabase.from('rem_remnants').insert(row).select('tag').single()
   if (error) { console.error('logRemnant error:', error); return { error: error.message } }

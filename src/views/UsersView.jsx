@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { listUsers, setUserRole, loginName } from "../supabase.js";
 import { P, PL, DG, DL, BDR, RADL, Pill, Sel, TH, TD } from "../ui.jsx";
 
-export const ROLES = ["Admin", "Programmer", "CNC Operator", "Production Lead", "View Only"];
+export const ROLES = ["Admin", "Standard", "Production Lead", "View Only"];
 const WHAT = {
   "Admin": "everything, plus roles, lists and running the cutlist check",
-  "Programmer": "log remnants, edit, reserve and release",
-  "CNC Operator": "mark labeled & binned, mark used, add notes",
-  "Production Lead": "everything a Programmer can, plus remove (monthly audit)",
+  "Standard": "log remnants, edit, reserve and release, label, mark used / undo used",
+  "Production Lead": "everything Standard can, plus remove (monthly audit)",
   "View Only": "search and read",
 };
 

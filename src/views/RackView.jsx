@@ -19,11 +19,9 @@ const fmtTs = ts => ts ? new Date(ts).toLocaleString("en-US", { month: "short", 
 
 // What each role may do (the database triggers enforce the same rules)
 export function perms(role) {
-  const programmer = ["Programmer", "Production Lead", "Admin"].includes(role);
+  const editor = ["Standard", "Production Lead", "Admin"].includes(role);
   return {
-    log: programmer, edit: programmer, reserve: programmer, markAvailable: programmer,
-    use: role === "CNC Operator" || programmer,
-    label: role === "CNC Operator" || programmer,
+    log: editor, edit: editor, reserve: editor, markAvailable: editor, use: editor, label: editor,
     remove: ["Production Lead", "Admin"].includes(role),
     del: role === "Admin",
     notes: role !== "View Only" && !!role,
@@ -36,10 +34,6 @@ const ALL_STATUSES = ["Programmed - Not Cut", "Available", "Reserved", "Used", "
 // The current status is always listed so the dropdown shows it; picking it again does nothing.
 export function statusChoices(r, can) {
   if (can.edit) return ALL_STATUSES.filter(s => s !== "Removed" || can.remove || s === r.status);
-  if (can.use) {                                    // CNC Operator
-    if (["Available", "Reserved"].includes(r.status)) return [r.status, "Used"];
-    if (r.status === "Used") return ["Available", "Used"];
-  }
   return [r.status];
 }
 
@@ -159,7 +153,7 @@ export default function RackView({ mode, remnants, settings, access, onChanged, 
           </tr></thead>
           <tbody>
             {list.length === 0 && <tr><td colSpan={13} style={{ padding: 32, textAlign: "center", color: "var(--color-text-secondary)", fontSize: 13 }}>
-              {base.length === 0 ? (mode === "rack" ? "Nothing on the rack yet. Programmers log a remnant when they program it." : "No used or removed remnants yet.") : "Nothing matches these filters."}
+              {base.length === 0 ? (mode === "rack" ? "Nothing on the rack yet. Log a remnant when it is programmed." : "No used or removed remnants yet.") : "Nothing matches these filters."}
             </td></tr>}
             {list.map(r => {
               const [fg, bg] = STATUS_COLOR[r.status] || [GR, GL];
@@ -195,7 +189,7 @@ export default function RackView({ mode, remnants, settings, access, onChanged, 
                   <TD style={{ fontSize: 12, maxWidth: 220, whiteSpace: "normal" }}>{r.notes}</TD>
                   <TD>
                     <input type="checkbox" checked={r.labeled} disabled={!can.label || busy || !LIVE.includes(r.status)}
-                      title={r.labeled ? `Labeled and binned by ${r.labeled_by} · ${fmtTs(r.labeled_at)}` : "Labeled and placed in the bin (CNC Operator)"}
+                      title={r.labeled ? `Labeled and binned by ${r.labeled_by} · ${fmtTs(r.labeled_at)}` : "Labeled and placed in the bin"}
                       onChange={e => act(() => updateRemnant(r.id, { labeled: e.target.checked }))} />
                   </TD>
                   <TD style={{ whiteSpace: "nowrap" }}>
@@ -249,7 +243,7 @@ function EditModal({ remnant, settings, finishes, canDelete, onClose, onSave, on
       <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 600 }}>{r ? `Edit ${r.tag}` : "Log a remnant"}</h2>
       {!r && <p style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 12, lineHeight: 1.5 }}>
         It starts as <b>Programmed – Not Cut</b>. When its source program shows a Qty Ran on the cutlist, the 10-minute check moves it to Available.
-        Give the CNC Operator the tag, size and bin for the label.
+        Put the tag, size and bin on the label.
       </p>}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <LF label="Material"><Sel value={f.material} onChange={set("material")} options={settings.materials} /></LF>

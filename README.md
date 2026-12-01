@@ -5,15 +5,15 @@ Dashboard: same Supabase project, same shared accounts, same look, same Cloudfla
 
 ## How it works
 
-- A **Programmer** logs a remnant when they program it (material, finish, thickness, L × W, bin,
+- A **Standard** user (programmer) logs a remnant when they program it (material, finish, thickness, L × W, bin,
   **Source Program** = the cutlist FILE NAME). It starts as **Programmed – Not Cut**.
 - Every 10 minutes (5 AM–7 PM Pacific) the `sync-cutlist` Edge Function reads the Daily Program
   Cutlist's **Current** tab. Any FILE NAME with a **Qty Ran** value counts as run; every
   Programmed – Not Cut remnant whose Source Program matches becomes **Available**. Admins can also
   press **Check cutlist now**.
-- A **CNC Operator** ticks **Label** once the piece is labeled and in its bin, and marks it **Used**
+- A **Standard** user (CNC operator) ticks **Label** once the piece is labeled and in its bin, and marks it **Used**
   after running it (and can put it back to Available if that was a mistake).
-- A **Programmer** **Reserves** a piece for a program (the program name is recorded) or releases it.
+- A **Standard** user **Reserves** a piece for a program (the program name is recorded) or releases it.
 - A **Production Lead** (monthly audit) **Removes** pieces that can't be used, with a reason.
 - Status is a dropdown on each row (choices depend on your role; Reserve asks for the program, Remove for a
   reason), so an accidental change is reverted by picking the previous status.
@@ -23,9 +23,8 @@ Dashboard: same Supabase project, same shared accounts, same look, same Cloudfla
 | Role | Can |
 |---|---|
 | Admin | everything, plus Users, Lists and the manual cutlist check |
-| Programmer | log, edit, reserve, release, mark available by hand, mark used |
-| CNC Operator | label, mark used / undo used, notes |
-| Production Lead | everything a Programmer can, plus remove |
+| Standard | log, edit, reserve, release, mark available by hand, label, mark used / undo used |
+| Production Lead | everything Standard can, plus remove |
 | View Only | read and search |
 
 Permissions are enforced in the database (RLS + a column-guard trigger), not just hidden in the UI.
@@ -33,7 +32,7 @@ Permissions are enforced in the database (RLS + a column-guard trigger), not jus
 
 ## Set up
 
-Done on 2026-11-06 (applied to the live project): migrations 001 + 002 (+ 003 on 2026-12-01) (Supabase migrations
+Done on 2026-11-06 (applied to the live project): migrations 001 + 002 (+ 003, 004 on 2026-12-01) (Supabase migrations
 `rem_schema`, `rem_schedules`), the `sync-cutlist` Edge Function, the `rem-sync-cutlist` cron job,
 and the first Admin. The cutlist check was run end to end against the live sheet.
 

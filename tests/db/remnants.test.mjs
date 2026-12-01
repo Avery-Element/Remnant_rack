@@ -19,6 +19,7 @@ await db.exec(`
 let sql = fs.readFileSync(path.join(HERE, '../../supabase/migrations/001_rem_schema.sql'), 'utf8');
 await db.exec(sql);
 await db.exec(fs.readFileSync(path.join(HERE, '../../supabase/migrations/003_rem_undo_used.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../supabase/migrations/004_rem_standard_role.sql'), 'utf8'));
 
 const users = {
   admin: { id: '00000000-0000-0000-0000-000000000001', email: 'admin@elementcontract.com' },
@@ -32,8 +33,8 @@ for (const u of Object.values(users)) await db.query(`insert into auth.users (id
 await db.exec(`
   insert into public.rem_user_roles (user_id, email, role) values
     ('${users.admin.id}', '${users.admin.email}', 'Admin'),
-    ('${users.prog.id}',  '${users.prog.email}',  'Programmer'),
-    ('${users.cnc.id}',   '${users.cnc.email}',   'CNC Operator'),
+    ('${users.prog.id}',  '${users.prog.email}',  'Standard'),
+    ('${users.cnc.id}',   '${users.cnc.email}',   'Standard'),
     ('${users.lead.id}',  '${users.lead.email}',  'Production Lead'),
     ('${users.view.id}',  '${users.view.email}',  'View Only');
 `);
@@ -43,11 +44,9 @@ const row = `insert into public.rem_remnants (material, finish, thickness, lengt
 
 // ── logging ──
 let r = await asUser(db, users.prog, row);
-ok(!r.error && r.rows[0].status === 'Programmed - Not Cut', 'Programmer logs a remnant; it starts Programmed - Not Cut', r.error);
+ok(!r.error && r.rows[0].status === 'Programmed - Not Cut', 'Standard user logs a remnant; it starts Programmed - Not Cut', r.error);
 ok(r.rows[0]?.tag === 'R-0001' && r.rows[0]?.created_by === users.prog.email, 'tag R-0001 and created_by from the JWT');
 const id = r.rows[0].id;
-r = await asUser(db, users.cnc, row);
-ok(!!r.error, 'CNC Operator cannot log a remnant', r.rows);
 r = await asUser(db, users.view, row);
 ok(!!r.error, 'View Only cannot log a remnant');
 r = await asUser(db, users.none, `select * from public.rem_remnants`);
@@ -73,33 +72,29 @@ ok(n === 0, 'a second run does nothing (already Available)');
 r = await db.query(`select programs_ran, flipped, last_error from public.rem_cutlist_sync`);
 ok(r.rows[0].programs_ran === 1 && r.rows[0].flipped === 0 && r.rows[0].last_error === null, 'sync status row updated');
 
-// ── CNC Operator ──
+// ── Standard (operator) label / bin ──
 r = await asUser(db, users.cnc, `update public.rem_remnants set labeled = true where id = $1 returning labeled_by, labeled_at`, [id]);
-ok(!r.error && r.rows[0].labeled_by === users.cnc.email && r.rows[0].labeled_at, 'CNC Operator marks labeled & binned', r.error);
-r = await asUser(db, users.cnc, `update public.rem_remnants set location = 'Rack B' where id = $1`, [id]);
-ok(!!r.error, 'CNC Operator cannot change the bin');
-r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Reserved', reserved_for = 'x' where id = $1`, [id]);
-ok(!!r.error, 'CNC Operator cannot reserve');
+ok(!r.error && r.rows[0].labeled_by === users.cnc.email && r.rows[0].labeled_at, 'Standard user (operator) marks labeled & binned', r.error);
+r = await asUser(db, users.cnc, `update public.rem_remnants set location = 'Rack B' where id = $1 returning location`, [id]);
+ok(!r.error && r.rows[0].location === 'Rack B', 'Standard user (operator) can change the bin', r.error);
 
-// ── Programmer reserve / release ──
+// ── Standard reserve / release ──
 r = await asUser(db, users.prog, `update public.rem_remnants set status = 'Reserved' where id = $1`, [id]);
 ok(!!r.error && /program/.test(r.error), 'Reserve requires a program');
 r = await asUser(db, users.prog, `update public.rem_remnants set status = 'Reserved', reserved_for = '43572 Top' where id = $1 returning status_by`, [id]);
-ok(!r.error && r.rows[0].status_by === users.prog.email, 'Programmer reserves for a program', r.error);
+ok(!r.error && r.rows[0].status_by === users.prog.email, 'Standard user reserves for a program', r.error);
 r = await asUser(db, users.prog, `update public.rem_remnants set status = 'Removed', removal_reason = 'x' where id = $1`, [id]);
-ok(!!r.error, 'Programmer cannot remove');
+ok(!!r.error, 'Standard user cannot remove');
 r = await asUser(db, users.view, `update public.rem_remnants set notes = 'hi' where id = $1`, [id]);
 ok(!!r.error || r.affected === 0, 'View Only cannot write');
 
-// ── CNC Operator marks Used ──
+// ── Standard (operator) marks Used / undoes ──
 r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Used' where id = $1 returning reserved_for`, [id]);
-ok(!r.error && r.rows[0].reserved_for === null, 'CNC Operator marks a Reserved piece Used; reserved_for clears', r.error);
+ok(!r.error && r.rows[0].reserved_for === null, 'Operator marks a Reserved piece Used; reserved_for clears', r.error);
 r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Available' where id = $1 returning status`, [id]);
-ok(!r.error && r.rows[0].status === 'Available', 'CNC Operator can undo Used (back to Available)', r.error);
-r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Reserved', reserved_for = 'x' where id = $1`, [id]);
-ok(!!r.error, 'CNC Operator still cannot reserve');
+ok(!r.error && r.rows[0].status === 'Available', 'Operator can undo Used (back to Available)', r.error);
 r = await asUser(db, users.cnc, `update public.rem_remnants set status = 'Used' where id = $1 returning status`, [id]);
-ok(!r.error && r.rows[0].status === 'Used', 'CNC Operator marks it Used again', r.error);
+ok(!r.error && r.rows[0].status === 'Used', 'Operator marks it Used again', r.error);
 
 // ── Production Lead remove ──
 r = await asUser(db, users.lead, row.replace("'43409 A2'", "'43508 Parsons'"));
@@ -119,11 +114,13 @@ ok(!!r.error, 'tag is read-only even for Admin');
 
 // ── users & settings RPCs ──
 r = await asUser(db, users.prog, `select * from public.rem_list_users()`);
-ok(!!r.error, 'Programmer cannot list users');
+ok(!!r.error, 'Standard user cannot list users');
 r = await asUser(db, users.admin, `select * from public.rem_list_users()`);
 ok(!r.error && r.rows.length === 6, 'Admin lists every account', r.error);
-r = await asUser(db, users.admin, `select public.rem_set_user_role('${users.none.id}', 'CNC Operator')`);
+r = await asUser(db, users.admin, `select public.rem_set_user_role('${users.none.id}', 'Standard')`);
 ok(!r.error, 'Admin assigns a role', r.error);
+r = await asUser(db, users.admin, `select public.rem_set_user_role('${users.none.id}', 'CNC Operator')`);
+ok(!!r.error, 'old role names are rejected');
 r = await asUser(db, users.admin, `select public.rem_set_user_role('${users.admin.id}', null)`);
 ok(!!r.error, 'Admin cannot remove their own access');
 r = await asUser(db, users.admin, `select public.rem_update_settings('{"locations": ["Rack A", "Rack B"], "aging_days": 60}')`);
@@ -131,8 +128,8 @@ ok(!r.error, 'Admin updates lists', r.error);
 r = await asUser(db, users.view, `select locations, aging_days, materials from public.rem_settings`);
 ok(!r.error && r.rows[0].locations.length === 2 && r.rows[0].aging_days === 60 && r.rows[0].materials.length === 5, 'lists saved; untouched lists kept');
 r = await asUser(db, users.prog, `select public.rem_update_settings('{"aging_days": 1}')`);
-ok(!!r.error, 'Programmer cannot change settings');
+ok(!!r.error, 'Standard user cannot change settings');
 r = await asUser(db, users.prog, `select public.rem_my_role() as r`);
-ok(r.rows?.[0]?.r === 'Programmer', 'rem_my_role() returns the role');
+ok(r.rows?.[0]?.r === 'Standard', 'rem_my_role() returns the role');
 
 done();
